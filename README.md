@@ -121,6 +121,7 @@ REMV's own tables are named `<run_id>_<sample_id>.<table>.tsv`, and every row ca
 - **The pipeline does not compare the callers**, or post-process either one. Compare `sylph_results` with `esviritu_results` downstream, for example in SQL in your LIMS. See [GLOSSARY.md](GLOSSARY.md) for the terms.
 - **sylph does not name the VPD assembly.** Its `Genome_file` is the reference FASTA it was given, with `:` and `/` sanitised to `_` (`set:MF678311` becomes `set_MF678311`). Un-mangle it when joining to EsViritu's `Assembly`.
 - **`vpd_subspecies` is not a strain call.** It names the nearest reference genome, not a variant detected in the sample.
+- **EsViritu's `species` and `genus` are per-run, not per-accession.** The `adj_taxonomy` column flags rows whose taxonomy that run rewrote, so the same accession can come back under a different name in the next run. Join across runs on `Accession`. See [docs/esviritu-taxonomy.md](docs/esviritu-taxonomy.md).
 
 ## Configuration
 
