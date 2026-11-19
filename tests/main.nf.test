@@ -201,6 +201,13 @@ nextflow_pipeline {
             assert task_names.any { it.contains('REFERENCE_FILTER_CRAM') }
             assert !task_names.any { it ==~ /.*REFERENCE_FILTER \(.*/ }
 
+            // The uCRAM filter has to record its own provenance: REFERENCE_FILTER_CRAM emits
+            // samtools for the decode and deacon for the filter, and the step is the filter.
+            def cram_metadata = new org.yaml.snakeyaml.Yaml().load(
+                path("${outputDir}/05_run_summary/rww_20261029_cram.run_metadata.yaml").text)
+            assert cram_metadata.steps.reference_filter.tool == 'deacon'
+            assert cram_metadata.steps.reference_filter.mode == 'deplete'
+
             def counts_for = { sample ->
                 def lines = path("${outputDir}/01_preprocessing/preprocessing_read_counts/rww_20261029_cram_${sample}.preprocessing_read_counts.tsv").readLines()
                 [lines[0].split('\t', -1) as List, lines[1].split('\t', -1) as List].transpose().collectEntries()

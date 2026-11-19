@@ -6,9 +6,9 @@ version ran each step, the reference filter's mode (deplete or extract) and inde
 the callers used, and every effective param.
 
 --versions takes the versions.yml files the processes emit ('"WORKFLOW:...:PROCESS": {tool:
-version}'); each process maps to one step. A step whose --skip_<step> param is true is recorded
-as {skipped: true}; adapter trimming and dedup are switched off with NVD's trim_adapters / dedup
-params instead.
+version}'); STEP_BY_PROCESS maps each process to one step and names the tool that identifies it.
+A step whose --skip_<step> param is true is recorded as {skipped: true}; adapter trimming and dedup
+are switched off with NVD's trim_adapters / dedup params instead.
 """
 
 import argparse
@@ -17,16 +17,22 @@ from pathlib import Path
 
 import yaml
 
+# process name -> (step it belongs to, the tool whose version identifies that step).
+# The tool is named rather than taken from the versions.yml because a process may emit several:
+# REFERENCE_FILTER_CRAM reports samtools for the CRAM decode and deacon for the filter, and the
+# step is the filter. tests/python/test_process_name_coverage.py checks every process is here or
+# in that file's PROCESSES_THAT_ARE_NOT_STEPS, and that the named tool is one the module emits.
 STEP_BY_PROCESS = {
-    "REFERENCE_FILTER": "reference_filter",
-    "REFERENCE_FILTER_SRA": "reference_filter",
-    "BBDUK_TRIM_ADAPTERS": "adapter_trimming",
-    "CLUMPIFY_DEDUP": "dedup",
-    "BBDUK_FILTER_READS": "read_filtering",
-    "SYLPH_SKETCH_READS": "genome_kmer_based_calling",
-    "SYLPH_PROFILE": "genome_kmer_based_calling",
-    "ESVIRITU": "genome_mapping_based_calling",
-    "MULTIQC": "qc_report",
+    "REFERENCE_FILTER": ("reference_filter", "deacon"),
+    "REFERENCE_FILTER_SRA": ("reference_filter", "deacon"),
+    "REFERENCE_FILTER_CRAM": ("reference_filter", "deacon"),
+    "BBDUK_TRIM_ADAPTERS": ("adapter_trimming", "bbmap"),
+    "CLUMPIFY_DEDUP": ("dedup", "bbmap"),
+    "BBDUK_FILTER_READS": ("read_filtering", "bbmap"),
+    "SYLPH_SKETCH_READS": ("genome_kmer_based_calling", "sylph"),
+    "SYLPH_PROFILE": ("genome_kmer_based_calling", "sylph"),
+    "ESVIRITU": ("genome_mapping_based_calling", "esviritu"),
+    "MULTIQC": ("qc_report", "multiqc"),
 }
 STEPS_IN_ORDER = ["reference_filter", "adapter_trimming", "dedup", "read_filtering",
                   "genome_kmer_based_calling", "genome_mapping_based_calling", "qc_report"]
@@ -55,10 +61,10 @@ def build_steps(version_files: list[Path], params: dict) -> dict:
     tool_versions_by_step: dict[str, dict] = {}
     for version_file in version_files:
         for process_name, tool_versions in (yaml.safe_load(version_file.read_text()) or {}).items():
-            step = STEP_BY_PROCESS.get(process_name.split(":")[-1])
-            if step is not None:
-                tool, version = next(iter(tool_versions.items()))
-                tool_versions_by_step[step] = {"tool": tool, "version": str(version)}
+            mapping = STEP_BY_PROCESS.get(process_name.split(":")[-1])
+            if mapping is not None:
+                step, tool = mapping
+                tool_versions_by_step[step] = {"tool": tool, "version": str(tool_versions[tool])}
 
     steps = {}
     for step in STEPS_IN_ORDER:

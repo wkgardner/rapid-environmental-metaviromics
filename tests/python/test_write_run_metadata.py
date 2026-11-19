@@ -36,6 +36,28 @@ def write_metadata(tmp_path: Path) -> dict:
     return yaml.safe_load((tmp_path / "rww_20261029_happy_turing.run_metadata.yaml").read_text())
 
 
+def write_metadata_with(tmp_path: Path, versions_yaml: str) -> dict:
+    """Same run, but with one process's versions.yml replaced by `versions_yaml`."""
+    override_directory = tmp_path / "versions"
+    override_directory.mkdir()
+    for fixture in sorted(VERSIONS.glob("*.yml")):
+        (override_directory / fixture.name).write_text(fixture.read_text())
+    (override_directory / "reference_filter.versions.yml").write_text(versions_yaml)
+
+    params_path = tmp_path / "params.json"
+    params_path.write_text(json.dumps(EFFECTIVE_PARAMS))
+    completed = subprocess.run(
+        [sys.executable, str(WRITE_SCRIPT), "--run-id", "rww_20261029_happy_turing",
+         "--pipeline-version", "1.0.0dev", "--start-time", "2026-10-29T14:00:00Z",
+         "--params-json", str(params_path),
+         "--versions", *map(str, sorted(override_directory.glob("*.yml"))),
+         "--out-dir", str(tmp_path)],
+        capture_output=True, text=True,
+    )
+    assert completed.returncode == 0, completed.stderr
+    return yaml.safe_load((tmp_path / "rww_20261029_happy_turing.run_metadata.yaml").read_text())
+
+
 def test_run_identity_and_references_are_recorded(tmp_path):
     metadata = write_metadata(tmp_path)
 
@@ -65,3 +87,24 @@ def test_switched_off_steps_are_marked_skipped_and_every_effective_param_is_kept
     assert metadata["steps"]["dedup"] == {"skipped": True}
     assert metadata["steps"]["read_filtering"] == {"skipped": True}
     assert metadata["params"] == EFFECTIVE_PARAMS
+
+
+def test_the_ucram_filter_records_deacon_rather_than_the_samtools_it_decodes_with(tmp_path):
+    """REFERENCE_FILTER_CRAM emits samtools first, and the step is still the Deacon filter."""
+    steps = write_metadata_with(tmp_path, """\
+"RAPID_WW:PREPROCESSING:REFERENCE_FILTER_CRAM":
+    samtools: "1.25"
+    deacon: "0.18.0"
+""")["steps"]
+
+    assert steps["reference_filter"]["tool"] == "deacon"
+    assert steps["reference_filter"]["version"] == "0.18.0"
+
+
+def test_an_sra_run_records_the_same_reference_filter_step(tmp_path):
+    steps = write_metadata_with(tmp_path, """\
+"RAPID_WW:PREPROCESSING:REFERENCE_FILTER_SRA":
+    deacon: "0.18.0"
+""")["steps"]
+
+    assert steps["reference_filter"]["tool"] == "deacon"
