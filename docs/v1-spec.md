@@ -129,7 +129,7 @@ Every tool setting and threshold has a spec-chosen default and is exposed as a p
 
 | Group | Defaults |
 | --- | --- |
-| Host depletion | `abs_threshold 2`, `rel_threshold 0.01`, `complexity_threshold null` |
+| Host depletion | `abs_threshold 1`, `rel_threshold 0.01`, `complexity_threshold null` |
 | Read QC (BBTools) | `trim_adapters true` (Illumina only), `dedup true` (Clumpify, exact), `min_read_quality_illumina 20`, `min_read_quality_nanopore 12`, `min_read_length 50`, `filter_low_complexity_reads true`, `min_read_entropy 0.5` (NVD's names and values) |
 | sylph | k31, `-c 50`, `minimum_ani 90`, `min_count_correct 3`, `min_reference_kmers 1`, `min_matching_kmers 0`, `redundancy_threshold 99` (locked) |
 | Genome mapping-based calls | EsViritu `dedup false`, `esviritu_keep final` |
